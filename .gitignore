@@ -1,0 +1,16 @@
+# ZSH compiled files
+*.zwc
+*.zwc.old
+
+# macOS
+.DS_Store
+
+# Editor
+*.swp
+*.swo
+*~
+.*.sw?
+
+# Testing
+test/
+*.test.zsh
