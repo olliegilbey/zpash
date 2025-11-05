@@ -7,13 +7,13 @@ zpash is a pure ZLE MVP validating leader-key UX for shells. Single file, zero d
 files/dirs/processes/shell (skip git/ripgrep). Human tests in real shell to validate feel. Speed and subjective
 rightness > feature count.
 
-goal: build the mimimal zpash test flow/ergonomics before deeper architecture.
+goal: build the minimal zpash test flow/ergonomics before deeper architecture.
 trigger: <Esc> enters the zsh-native vi-mode: at this point, the ability to use zpash is enabled and: <Space> → enters zpash leader.
 https://github.com/zsh-users/zsh/blob/master/Src/Zle/zle_bindings.c#L325 contains the current zsh vicmdbind for the <Space> key - this is what zpash works off of.
 
-mappings minimal: zellij panes/tabs, todotxt add/view aliases, cd/zoxide finder, process list/kill, ripgrep search, light git (status/add/commit/push).
-focus: feel fast, no ctrl combos, spacebar ergonomics.
-inspiration: spacemacs/doom leader-key, which-key hints, lazyvim defaults, starship/zoxide polish.
+current mappings: zellij (panes/tabs/resize/move/session), files (find file/dir, recent), processes (list/kill).
+focus: feel fast, no ctrl combos, spacebar ergonomics, repeatable commands.
+inspiration: spacemacs/doom leader-key, which-key hints, lazyvim defaults.
 tone: serious but minimal project; needs working standalone daily use.
 directive: preserve this context, help refine zle implementation, keymap logic, and prompt hints for zpash without overextending scope. keep answers short, technical, actionable. test usability over architecture.
 
