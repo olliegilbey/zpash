@@ -19,6 +19,9 @@
 #  - Zellij lock mode remapped to Ctrl+\ (avoids Ctrl+g conflict with Claude Code)
 #  - Use zpash for most operations, native zellij keybindings still available
 
+# Feature flag for testing
+ZPASH_ENABLE_REPEATABLES=true
+
 # Increase FUNCNEST limit to handle zpash recursion
 # Each repeatable command recurses, so allow reasonable depth
 FUNCNEST=500
@@ -35,26 +38,34 @@ typeset -gA ZPASH_ZR_MAP   # Zellij resize operations
 typeset -gA ZPASH_ZM_MAP   # Zellij move operations
 
 # Root level - first-class immediate actions + submenus
-ZPASH_KEYMAP=(
-  # Immediate actions (most common)
-  $'\t' "next tab|zpash_zellij_next_tab|repeat"
-  " " "next pane|zpash_zellij_next_pane|repeat"
-  "+" "resize+|zpash_zellij_resize_increase|repeat"
-  "-" "resize-|zpash_zellij_resize_decrease|repeat"
-  h "focus left|zpash_zellij_focus_left|repeat"
-  j "focus down|zpash_zellij_focus_down|repeat"
-  k "focus up|zpash_zellij_focus_up|repeat"
-  l "focus right|zpash_zellij_focus_right|repeat"
+if [[ $ZPASH_ENABLE_REPEATABLES == true ]]; then
+  ZPASH_KEYMAP=(
+    # Immediate actions (most common)
+    $'\t' "next tab|zpash_zellij_next_tab|repeat"
+    " " "next pane|zpash_zellij_next_pane|repeat"
+    "+" "resize+|zpash_zellij_resize_increase|repeat"
+    "-" "resize-|zpash_zellij_resize_decrease|repeat"
+    h "focus left|zpash_zellij_focus_left|repeat"
+    j "focus down|zpash_zellij_focus_down|repeat"
+    k "focus up|zpash_zellij_focus_up|repeat"
+    l "focus right|zpash_zellij_focus_right|repeat"
 
-  # Submenus
-  p "PANE|_ZPASH_ZP_MAP"
-  t "TAB|_ZPASH_ZT_MAP"
-  f "FILES|_ZPASH_F_MAP"
-  x "PROCESS|_ZPASH_X_MAP"
-  r "RESIZE|_ZPASH_ZR_MAP"
-  m "MOVE|_ZPASH_ZM_MAP"
-  z "ZELLIJ|_ZPASH_Z_MAP"
-)
+    # Submenus
+    p "PANE|_ZPASH_ZP_MAP"
+    t "TAB|_ZPASH_ZT_MAP"
+    f "FILES|_ZPASH_F_MAP"
+    x "PROCESS|_ZPASH_X_MAP"
+    r "RESIZE|_ZPASH_ZR_MAP"
+    m "MOVE|_ZPASH_ZM_MAP"
+    z "ZELLIJ|_ZPASH_Z_MAP"
+  )
+else
+  # Minimal keymap for testing - only submenus
+  ZPASH_KEYMAP=(
+    f "FILES|_ZPASH_F_MAP"
+    x "PROCESS|_ZPASH_X_MAP"
+  )
+fi
 
 # File operations
 ZPASH_F_MAP=(
@@ -307,7 +318,7 @@ zpash_show_hints() {
   # Use eval to get keys and values
   eval "local keys=(\${(ko)$map_name})"
 
-  # POSTDISPLAY doesn't support colors, use clean monochrome format
+  # Format hints for display via POSTDISPLAY
   # At root level, format specially
   if [[ $current_map == "_ZPASH_KEYMAP" ]]; then
     local line1="»"
@@ -379,24 +390,14 @@ zpash_navigate() {
   local current_map=${ZPASH_MAP_STACK[-1]}
   local keystroke
 
+  # Clear region highlighting to prevent color inheritance
+  region_highlight=()
+
   # Set hints in POSTDISPLAY
   zpash_show_hints $current_map
 
-  # Temporarily disable starship hook to prevent recursion, then trigger display refresh
-  local hook_disabled=0
-  if (( ${+functions[zle-keymap-select]} )); then
-    functions[_zpash_saved_hook]=$functions[zle-keymap-select]
-    function zle-keymap-select() { : }  # Replace with no-op
-    hook_disabled=1
-  fi
-
-  zle -R  # Trigger display refresh to show POSTDISPLAY
-
-  # Restore starship hook
-  if (( hook_disabled )); then
-    functions[zle-keymap-select]=$functions[_zpash_saved_hook]
-    unset 'functions[_zpash_saved_hook]'
-  fi
+  # Trigger display refresh
+  zle -R
 
   # Read single keystroke
   read -k 1 keystroke 2>/dev/null
@@ -407,7 +408,6 @@ zpash_navigate() {
   # Handle 'i' - immediate exit to insert mode from any depth
   if [[ $keystroke == "i" ]]; then
     ZPASH_MAP_STACK=("_ZPASH_KEYMAP")  # Reset stack
-    POSTDISPLAY=""
     zle vi-insert  # Enter insert mode
     return 0
   fi
@@ -448,8 +448,8 @@ zpash_navigate() {
     local handler=${value#*|}  # Remove label
     local is_repeat=""
 
-    # Check if it has a repeat flag
-    if [[ $handler == *"|repeat" ]]; then
+    # Check if it has a repeat flag (only if repeatables enabled)
+    if [[ $ZPASH_ENABLE_REPEATABLES == true && $handler == *"|repeat" ]]; then
       is_repeat="yes"
       handler=${handler%|repeat}  # Remove repeat flag
     fi
@@ -457,7 +457,6 @@ zpash_navigate() {
     # Execute action
     if [[ $is_repeat != "yes" ]]; then
       ZPASH_MAP_STACK=("_ZPASH_KEYMAP")  # Reset stack only if not repeatable
-      POSTDISPLAY=""
     fi
 
     # Check if it's a direct command or a function
@@ -466,7 +465,7 @@ zpash_navigate() {
       $handler
 
       # If repeatable, recurse to show hints again
-      if [[ $is_repeat == "yes" ]]; then
+      if [[ $ZPASH_ENABLE_REPEATABLES == true && $is_repeat == "yes" ]]; then
         zpash_navigate  # Recurse for next command
         return
       else
@@ -474,7 +473,6 @@ zpash_navigate() {
       fi
     else
       # It's a direct command, execute it
-      POSTDISPLAY=""
       ZPASH_MAP_STACK=("_ZPASH_KEYMAP")  # Always reset for direct commands
       LBUFFER="$handler"
       RBUFFER=""
@@ -486,14 +484,10 @@ zpash_navigate() {
 
 # Leader activation - bound to Space in vicmd
 zpash_leader_activate() {
-  # Clear any residual display state
-  POSTDISPLAY=""
-
+  POSTDISPLAY=""  # Clear any residual display
   ZPASH_MAP_STACK=("_ZPASH_KEYMAP")  # Reset stack
   zpash_navigate
-
-  # Final cleanup
-  POSTDISPLAY=""
+  POSTDISPLAY=""  # Final cleanup
 }
 
 # Register ZLE widgets for all zpash functions
