@@ -34,6 +34,6 @@ directive: preserve this context, help refine zle implementation, keymap logic, 
 
 Agent implements → human tests in live shell → iterate on feel. Speed and UX trump features.
 
-TODOS are stored in Linear, in the zpash project, as issues, use the linear agent to understand project.
+TODOS are stored in Linear, in the zpash project, as issues. In Claude Code, use the linear agent to understand project.
 
 Be concise, sacrifice grammar to for the sake of concision in messages and commits.
